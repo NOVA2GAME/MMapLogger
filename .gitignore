@@ -1,0 +1,41 @@
+# Unity 生成目录
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# 保留所有资源 meta 文件
+!/[Aa]ssets/**/*.meta
+
+# 本地构建与运行产物
+/[Bb]uilds/
+*.mmap
+
+# 版本控制 / IDE 缓存与自动生成的工程文件
+/.svn/
+/.vs/
+/.idea/
+/.vscode/
+.vsconfig
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# 操作系统文件
+.DS_Store
+Thumbs.db
+Desktop.ini

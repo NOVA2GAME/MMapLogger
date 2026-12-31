@@ -1,0 +1,27 @@
+{
+    "name": "Nova.MMapLogger.Tests.EditMode",
+    "rootNamespace": "Nova.MLog.Tests.EditMode",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Nova.MMapLogger",
+        "Nova.MMapLogger.Editor",
+        "Nova.MMapLogger.TestFixtures",
+        "Nova.MMapLogger.TestFixtures.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
