@@ -3,7 +3,6 @@
     "rootNamespace": "Nova.MLog.Lab.Editor",
     "references": [
         "Nova.MMapLogger",
-        "Nova.MMapLogger.Editor",
         "Nova.MMapLogger.TestFixtures"
     ],
     "includePlatforms": [

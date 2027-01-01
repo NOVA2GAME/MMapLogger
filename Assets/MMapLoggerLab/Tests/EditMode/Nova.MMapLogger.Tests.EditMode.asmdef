@@ -5,7 +5,6 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Nova.MMapLogger",
-        "Nova.MMapLogger.Editor",
         "Nova.MMapLogger.TestFixtures",
         "Nova.MMapLogger.TestFixtures.Editor"
     ],

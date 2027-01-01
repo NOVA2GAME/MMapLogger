@@ -1,6 +1,6 @@
 # Nova MMapLogger API 速查手册
 
-> **适用版本**：`v1.0.0`（Unity 2022.3 LTS+，全面兼容 Mono / IL2CPP、`.NET Framework 4.x` / `.NET Standard 2.1`）  
+> **适用版本**：`v1.0.1`（Unity 2022.3 LTS+，全面兼容 Mono / IL2CPP、`.NET Framework 4.x` / `.NET Standard 2.1`）  
 > **命名空间约定**：核心静态入口位于 `Nova`（只需 `using Nova;`），配置/Sink/工具位于 `Nova.MLog`。
 
 ---

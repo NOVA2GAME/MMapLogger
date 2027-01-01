@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -78,6 +81,8 @@ namespace Nova.MLog
         private int _lastUptimeSec = -1;
         private float _lastTimeScale = float.NaN;
         private NetworkReachability _lastNetwork = (NetworkReachability)(-1);
+        private string _lastNetworkSummary;
+        private int _networkRefreshTick;
         private int _lastQuality = -1;
         private int _lastVSync = -1;
         private int _lastTargetFps = int.MinValue;
@@ -154,10 +159,17 @@ namespace Nova.MLog
             }
 
             NetworkReachability net = Application.internetReachability;
-            if (net != _lastNetwork)
+            _networkRefreshTick++;
+            if (net != _lastNetwork || _networkRefreshTick >= 3)
             {
                 _lastNetwork = net;
-                _appSection.Entries[_idxNetwork] = new SystemInfoEntry("Network", FormatNetworkReachability(net));
+                _networkRefreshTick = 0;
+                string netSummary = QueryNetworkSummary(net);
+                if (!string.Equals(netSummary, _lastNetworkSummary, StringComparison.Ordinal))
+                {
+                    _lastNetworkSummary = netSummary;
+                    _appSection.Entries[_idxNetwork] = new SystemInfoEntry("Network", netSummary);
+                }
             }
 
             int qIdx = QualitySettings.GetQualityLevel();
@@ -291,8 +303,9 @@ namespace Nova.MLog
             s.Add("Uptime / TimeScale", FormatUptime(_lastUptimeSec) + "  ·  TimeScale=" + _lastTimeScale.ToString("0.##"));
 
             _lastNetwork = Application.internetReachability;
+            _lastNetworkSummary = QueryNetworkSummary(_lastNetwork);
             _idxNetwork = s.Entries.Count;
-            s.Add("Network", FormatNetworkReachability(_lastNetwork));
+            s.Add("Network", _lastNetworkSummary);
 
             _lastQuality = QualitySettings.GetQualityLevel();
             _lastVSync = QualitySettings.vSyncCount;
@@ -484,6 +497,230 @@ namespace Nova.MLog
                 default:
                     return "Offline (NotReachable)";
             }
+        }
+
+        /// <summary>
+        /// 结合网卡物理类型（Ethernet / Wi-Fi / Cellular）与本机 IPv4 地址生成准确网络状态，
+        /// 优先展示带默认网关的物理网卡（过滤 Loopback / APIPA / 虚拟 TUN 网卡干扰），受限平台自动回退 Unity API。
+        /// </summary>
+        internal static string QueryNetworkSummary(NetworkReachability reachability)
+        {
+            List<string> primaryPhysical = new List<string>(2);
+            List<string> secondaryPhysical = new List<string>(2);
+            List<string> virtualFallback = new List<string>(2);
+
+            try
+            {
+                NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
+                for (int i = 0; i < nics.Length; i++)
+                {
+                    NetworkInterface nic = nics[i];
+                    if (nic == null || nic.OperationalStatus != OperationalStatus.Up)
+                    {
+                        continue;
+                    }
+
+                    NetworkInterfaceType nicType = nic.NetworkInterfaceType;
+                    if (nicType == NetworkInterfaceType.Loopback || nicType == NetworkInterfaceType.Tunnel)
+                    {
+                        continue;
+                    }
+
+                    string ipv4 = ExtractValidIPv4(nic, out bool hasGateway);
+                    if (string.IsNullOrEmpty(ipv4))
+                    {
+                        continue;
+                    }
+
+                    string kindLabel = ClassifyNicKind(nic, out bool isPhysical);
+                    string formatted = kindLabel + "  ·  " + ipv4;
+
+                    if (isPhysical)
+                    {
+                        if (hasGateway)
+                        {
+                            primaryPhysical.Add(formatted);
+                        }
+                        else
+                        {
+                            secondaryPhysical.Add(formatted);
+                        }
+                    }
+                    else
+                    {
+                        virtualFallback.Add(formatted);
+                    }
+                }
+            }
+            catch
+            {
+                // Android/iOS 受限沙盒或不支持网卡枚举时静默回退
+            }
+
+            if (primaryPhysical.Count > 0)
+            {
+                return JoinNicList(primaryPhysical);
+            }
+
+            if (secondaryPhysical.Count > 0)
+            {
+                return JoinNicList(secondaryPhysical);
+            }
+
+            if (virtualFallback.Count > 0)
+            {
+                return JoinNicList(virtualFallback);
+            }
+
+            // 兜底：回退 Unity Reachability + Dns 本机 IPv4
+            string baseLabel = FormatNetworkReachability(reachability);
+            if (reachability == NetworkReachability.NotReachable)
+            {
+                return baseLabel;
+            }
+
+            string dnsIp = TryGetDnsIPv4();
+            return string.IsNullOrEmpty(dnsIp) ? baseLabel : (baseLabel + "  ·  " + dnsIp);
+        }
+
+        private static string ExtractValidIPv4(NetworkInterface nic, out bool hasIpv4Gateway)
+        {
+            hasIpv4Gateway = false;
+            try
+            {
+                IPInterfaceProperties props = nic.GetIPProperties();
+                if (props == null) return string.Empty;
+
+                GatewayIPAddressInformationCollection gateways = props.GatewayAddresses;
+                if (gateways != null)
+                {
+                    for (int g = 0; g < gateways.Count; g++)
+                    {
+                        IPAddress gwAddr = gateways[g]?.Address;
+                        if (gwAddr != null && gwAddr.AddressFamily == AddressFamily.InterNetwork && !IPAddress.Any.Equals(gwAddr))
+                        {
+                            hasIpv4Gateway = true;
+                            break;
+                        }
+                    }
+                }
+
+                UnicastIPAddressInformationCollection unicasts = props.UnicastAddresses;
+                if (unicasts != null)
+                {
+                    for (int u = 0; u < unicasts.Count; u++)
+                    {
+                        IPAddress addr = unicasts[u]?.Address;
+                        if (addr == null || addr.AddressFamily != AddressFamily.InterNetwork)
+                        {
+                            continue;
+                        }
+
+                        byte[] b = addr.GetAddressBytes();
+                        // 排除 127.x.x.x 回环与 169.254.x.x 无效自动分配地址
+                        if (b.Length == 4 && b[0] != 127 && !(b[0] == 169 && b[1] == 254))
+                        {
+                            return addr.ToString();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return string.Empty;
+        }
+
+        private static string ClassifyNicKind(NetworkInterface nic, out bool isPhysical)
+        {
+            string desc = nic.Description ?? string.Empty;
+            string name = nic.Name ?? string.Empty;
+
+            // 过滤常见虚拟网卡/TUN/代理适配器，避免覆盖真实物理有线/无线状态
+            if (ContainsVirtualHint(desc) || ContainsVirtualHint(name))
+            {
+                isPhysical = false;
+                return "Virtual";
+            }
+
+            switch (nic.NetworkInterfaceType)
+            {
+                case NetworkInterfaceType.Ethernet:
+                case NetworkInterfaceType.GigabitEthernet:
+                case NetworkInterfaceType.FastEthernetT:
+                case NetworkInterfaceType.FastEthernetFx:
+                case NetworkInterfaceType.Ethernet3Megabit:
+                    isPhysical = true;
+                    return "Ethernet";
+                case NetworkInterfaceType.Wireless80211:
+                    isPhysical = true;
+                    return "Wi-Fi";
+                case NetworkInterfaceType.Wwanpp:
+                case NetworkInterfaceType.Wwanpp2:
+                    isPhysical = true;
+                    return "Cellular";
+                default:
+                    isPhysical = false;
+                    return "Virtual";
+            }
+        }
+
+        private static bool ContainsVirtualHint(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            return text.IndexOf("virtual", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("vmware", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("hyper-v", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("vethernet", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("wintun", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("wireguard", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("tap-windows", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("mihomo", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("clash", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("vpn", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static string JoinNicList(List<string> items)
+        {
+            if (items.Count == 1)
+            {
+                return items[0];
+            }
+
+            int limit = Math.Min(items.Count, 2);
+            StringBuilder sb = new StringBuilder(64);
+            for (int i = 0; i < limit; i++)
+            {
+                if (i > 0) sb.Append("  /  ");
+                sb.Append(items[i]);
+            }
+
+            return sb.ToString();
+        }
+
+        private static string TryGetDnsIPv4()
+        {
+            try
+            {
+                IPHostEntry host = Dns.GetHostEntry(Dns.GetHostName());
+                if (host?.AddressList != null)
+                {
+                    for (int i = 0; i < host.AddressList.Length; i++)
+                    {
+                        IPAddress addr = host.AddressList[i];
+                        if (addr.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(addr))
+                        {
+                            return addr.ToString();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return string.Empty;
         }
 
         private static string BoolStr(bool value) => value ? "Yes" : "No";

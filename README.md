@@ -28,7 +28,7 @@ https://github.com/NOVA2GAME/MMapLogger.git?path=/Assets/MMapLogger
 ```json
 {
   "dependencies": {
-    "cn.nova2.mlog": "https://github.com/NOVA2GAME/MMapLogger.git?path=/Assets/MMapLogger#v1.0.0"
+    "cn.nova2.mlog": "https://github.com/NOVA2GAME/MMapLogger.git?path=/Assets/MMapLogger#v1.0.1"
   }
 }
 ```
@@ -65,7 +65,7 @@ string zipPath = Log.ExportRecentLogsToZip();
 
 ## 工程结构
 
-- `Assets/MMapLogger/`：纯净 UPM 插件包（`cn.nova2.mlog` v1.0.0，程序集 `Nova.MMapLogger` / `Nova.MMapLogger.Editor`）。
+- `Assets/MMapLogger/`：纯净 UPM 插件包（`cn.nova2.mlog` v1.0.1，单程序集 `Nova.MMapLogger`）。
 - `Assets/MMapLoggerLab/`：独立验证工程、演示脚本、Windows 双开构建辅助与 EditMode / PlayMode 自动化测试套件（不随 UPM 包导出）。
 - `Tools/`：严格 `-warnaserror+` 全矩阵编译契约与自动化测试脚本（`Test-MMapLoggerSource.ps1`）。
 

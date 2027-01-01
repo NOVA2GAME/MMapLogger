@@ -1,6 +1,6 @@
 {
   "name": "cn.nova2.mlog",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "Nova MMapLogger",
   "description": "面向 Unity 2022.3+（兼容 Mono / IL2CPP、.NET Framework 4.x / .NET Standard 2.1）的轻量级零依赖 MMap 崩溃安全日志框架，支持 Windows 双开隔离、UTF-8 明文滚动归档、启动自愈与深色 DevTools 运行时控制台。",
   "unity": "2022.3",

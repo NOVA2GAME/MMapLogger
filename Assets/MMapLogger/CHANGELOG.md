@@ -5,6 +5,14 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2027-01-01
+
+### Changed
+- `System Info` 页签 `Network` 项升级为通过 `NetworkInterface` 精确识别物理网卡类型（`Ethernet` / `Wi-Fi` / `Cellular`）并展示本机 IPv4 地址（优先带默认网关的物理网卡，自动过滤回环与虚拟/代理 TUN 网卡，受限沙盒自动回退 Unity API）。
+
+### Removed
+- 移除插件包内的 `Assets/MMapLogger/Editor/` 目录及两个编辑器顶菜单（`Nova/MMapLogger/Open Persistent Log Directory`、`Export Recent Logs to Zip...`），收敛为纯净单程序集（`Nova.MMapLogger`）零菜单侵入包。
+
 ## [1.0.0] - 2027-01-01
 
 ### Added

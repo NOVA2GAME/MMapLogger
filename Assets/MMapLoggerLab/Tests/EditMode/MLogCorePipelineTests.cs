@@ -346,6 +346,10 @@ namespace Nova.MLog.Tests.EditMode
             StringAssert.Contains("16.0 GB", SystemEnvironmentSnapshot.FormatMegabytes(16384));
             Assert.AreEqual("512 B", SystemEnvironmentSnapshot.FormatBytes(512));
             StringAssert.Contains("2.0 MB", SystemEnvironmentSnapshot.FormatBytes(2L * 1024 * 1024));
+
+            string netSummary = SystemEnvironmentSnapshot.QueryNetworkSummary(UnityEngine.NetworkReachability.ReachableViaLocalAreaNetwork);
+            Assert.IsNotEmpty(netSummary);
+            StringAssert.DoesNotContain("127.0.0.1", netSummary);
         }
 
         [Test]

@@ -55,7 +55,6 @@ function Invoke-Csc {
 
 try {
     $rtFiles = Get-ChildItem -Path (Join-Path $ProjectRoot 'Assets\MMapLogger\Runtime') -Filter '*.cs' -Recurse | ForEach-Object { $_.FullName }
-    $edFiles = Get-ChildItem -Path (Join-Path $ProjectRoot 'Assets\MMapLogger\Editor') -Filter '*.cs' -Recurse | ForEach-Object { $_.FullName }
     $labRtFiles = Get-ChildItem -Path (Join-Path $ProjectRoot 'Assets\MMapLoggerLab\Scripts') -Filter '*.cs' -Recurse | ForEach-Object { $_.FullName }
     $labEdFiles = Get-ChildItem -Path (Join-Path $ProjectRoot 'Assets\MMapLoggerLab\Editor') -Filter '*.cs' -Recurse | ForEach-Object { $_.FullName }
     $editTests = Get-ChildItem -Path (Join-Path $ProjectRoot 'Assets\MMapLoggerLab\Tests\EditMode') -Filter '*.cs' -Recurse | ForEach-Object { $_.FullName }
@@ -106,15 +105,10 @@ try {
     $net4xEdRt = Join-Path $net4xOutDir 'Nova.MMapLogger.dll'
     Invoke-Csc -Label 'Runtime/NET4x/Editor-Win' -OutPath $net4xEdRt -Target 'library' -Files $rtFiles -Refs ($net4xBase + $unityRtRefs) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','NET_4_6','NET_UNITY_4_8') -Unsafe $true
 
-    # 2) Editor & Lab 程序集校验 (NS21 + NET4x)
-    $edNsDll = Join-Path $nsEdDir 'Nova.MMapLogger.Editor.dll'
-    Invoke-Csc -Label 'Editor/NS21' -OutPath $edNsDll -Target 'library' -Files $edFiles -Refs ($ns21Base + $unityEdRefs + @($nsEdRt)) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','NET_STANDARD_2_1')
-    $ed4xDll = Join-Path $net4xOutDir 'Nova.MMapLogger.Editor.dll'
-    Invoke-Csc -Label 'Editor/NET4x' -OutPath $ed4xDll -Target 'library' -Files $edFiles -Refs ($net4xBase + $unityEdRefs + @($net4xEdRt)) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','NET_4_6','NET_UNITY_4_8')
-
+    # 2) Lab 程序集校验 (NET4x)
     $labRtDll = Join-Path $net4xOutDir 'Nova.MMapLogger.TestFixtures.dll'
     Invoke-Csc -Label 'LabRuntime/NET4x' -OutPath $labRtDll -Target 'library' -Files $labRtFiles -Refs ($net4xBase + $unityRtRefs + @($net4xEdRt)) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','NET_4_6','NET_UNITY_4_8')
-    Invoke-Csc -Label 'LabEditor/NET4x' -OutPath (Join-Path $net4xOutDir 'Nova.MMapLogger.TestFixtures.Editor.dll') -Target 'library' -Files $labEdFiles -Refs ($net4xBase + $unityEdRefs + @($net4xEdRt, $ed4xDll, $labRtDll)) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','NET_4_6','NET_UNITY_4_8')
+    Invoke-Csc -Label 'LabEditor/NET4x' -OutPath (Join-Path $net4xOutDir 'Nova.MMapLogger.TestFixtures.Editor.dll') -Target 'library' -Files $labEdFiles -Refs ($net4xBase + $unityEdRefs + @($net4xEdRt, $labRtDll)) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','NET_4_6','NET_UNITY_4_8')
 
     # 3) 公开 API 契约校验（仅 using Nova; 即可完成核心日志输出与级别切换）
     $contractCs = Join-Path $tempDir 'PublicContract.cs'
@@ -153,7 +147,7 @@ public static class PublicApiContract
 
     # 4) 编译并运行全部 EditMode 单元测试
     $testDll = Join-Path $net4xOutDir 'Nova.MMapLogger.Tests.EditMode.dll'
-    Invoke-Csc -Label 'Tests.EditMode/NET4x' -OutPath $testDll -Target 'library' -Files $editTests -Refs ($net4xBase + $unityEdRefs + @($net4xEdRt, $ed4xDll, $labRtDll, $nunitDll)) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','UNITY_INCLUDE_TESTS','NET_4_6','NET_UNITY_4_8') -Unsafe $true
+    Invoke-Csc -Label 'Tests.EditMode/NET4x' -OutPath $testDll -Target 'library' -Files $editTests -Refs ($net4xBase + $unityEdRefs + @($net4xEdRt, $labRtDll, $nunitDll)) -Defines @('UNITY_2022_3','UNITY_EDITOR','UNITY_EDITOR_WIN','UNITY_INCLUDE_TESTS','NET_4_6','NET_UNITY_4_8') -Unsafe $true
 
     $testRunnerUnityDll = (Get-ChildItem -Path (Join-Path $ProjectRoot 'Library\ScriptAssemblies') -Filter 'UnityEngine.TestRunner.dll' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
     if ($testRunnerUnityDll -and (Test-Path $testRunnerUnityDll)) {
